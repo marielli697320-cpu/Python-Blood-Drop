@@ -1,0 +1,206 @@
+# Blood Drop Game
+# A simple game where 5 blood drops fall from the top of the screen in a random
+# horizontal position at a constant speed. If a blood drop reaches the bottom,
+# the game is over and the player is given the option to play again.
+# A powerup that slows down the drops can be collected to help player.
+
+
+import pygame
+import random
+
+
+# --- Initialize Pygame ---
+pygame.init()
+
+# -- Setup the display ---
+WIDTH, HEIGHT = 800, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Blood Drop")
+clock = pygame.time.Clock()
+
+# --Load background, blood drops and powerup images--
+blood = pygame.image.load("bloodDrop.png").convert_alpha()
+background = pygame.image.load("backgroundSheet.png").convert_alpha()
+slowPower = pygame.image.load("powerup1.png").convert_alpha()
+
+# --Initialize Slow down powerup variables--
+
+#slow powerup not implemented yet
+slowactive = False
+#slow powerup timer
+slowtimer = 0
+#slow for 5 seconds
+slowduration = 5 * 60  # 5 seconds at 60 FPS
+
+
+spawnduration = 5 * 60  # Wait 5 seconds before spawning powerup
+spawntimer = 0           # Counts frames until spawn
+powerupvisible = False
+powerX = 0
+powerY = 0
+
+#Slow active text
+slowactivetext = pygame.font.Font(None, 50).render("Slow Active!", True, (255, 0, 0))
+slowactivetextX = WIDTH // 2 - slowactivetext.get_rect().width // 2
+
+# --BLOOD DROP VARIABLES--
+iterator = 0
+numofdrops = 5
+startX = []
+startY = []
+speed = []
+
+#--Initialize blood drop positions--
+while iterator < numofdrops:
+
+    # --Blood drops only allowed to start within width of blood bag and start at bottom of blood bag--
+    startX.append(random.randint(0, WIDTH - 250))
+    startY.append(random.randint(0, blood.get_height() * 2))
+    speed.append(1.0)
+    iterator += 1
+
+replayscreen = False
+
+# ----------- GAME OVER TEXT AND OPTIONS --------------
+bigfont = pygame.font.Font(None, 200)
+playagaintext = bigfont.render("Play Again?", True, (0, 200, 0))
+pax = WIDTH // 2 - playagaintext.get_rect().width // 2
+
+smallfont = pygame.font.Font(None, 100)
+yestext = smallfont.render("Yes", True, (0, 200, 0))
+yesx = WIDTH // 2 - yestext.get_rect().width // 2
+notext = smallfont.render("No", True, (0, 200, 0))
+nox = WIDTH // 2 - notext.get_rect().width // 2
+
+# ----------MAIN LOOP--------------
+gameover = False
+
+while not gameover:
+
+    # -------- EVENTS --------
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            gameover = True
+
+    #----------- MOUSE CLICKS -----------
+    if pygame.mouse.get_pressed()[0]:
+        coords = pygame.mouse.get_pos()
+
+        if not replayscreen:            #--Not on replay screen, check for blood drop clicks--
+            iterator = 0
+            
+            if powerupvisible:
+                #player clicks on POWERUP
+                if coords[0] >= powerX and coords[0] <= powerX + slowPower.get_width() and coords[1] >= powerY and coords[1] <= powerY + slowPower.get_height():
+                    powerupvisible = False
+                    slowactive = True
+                    slowtimer = slowduration    #Start slow powerup timer
+
+            while iterator < numofdrops:            
+                #player clicks on BLOOD DROPS
+                if coords[0] >= startX[iterator] and coords[0] <= startX[iterator] + blood.get_width() and coords[1] >= startY[iterator] and coords[1] <= startY[iterator] + blood.get_height():
+                    startX[iterator] = random.randint(0, WIDTH - 250)
+                    startY[iterator] = random.randint(blood.get_height(), blood.get_height() * 2)
+                    speed[iterator] = 1.0
+                    break
+                iterator += 1
+        else:
+            # --replayscreen = True, Player clicks 'Yes' to play again--
+            if coords[0] >= yesx and coords[0] <= yesx + yestext.get_rect().width and coords[1] >= HEIGHT // 2 + 50 and coords[1] <= HEIGHT // 2 + 50 + yestext.get_rect().height:
+                replayscreen = False
+                iterator = 0
+                startX = []
+                startY = []
+                speed = []
+
+                #--Reinitialize blood drop positions--
+                while iterator < numofdrops:
+                    startX.append(random.randint(0, WIDTH - blood.get_width() + 1))
+                    startY.append(random.randint(blood.get_height(), blood.get_height() * 2))
+                    speed.append(1.0)
+                    iterator += 1
+
+                # Reset powerup variables
+                slowactive = False
+                slowtimer = 0
+                powerupvisible = False
+                spawntimer = 0
+
+            # --Player chooses No, not to play again--
+            elif coords[0] >= nox and coords[0] <= nox + notext.get_rect().width and coords[1] >= HEIGHT // 2 + 200 and coords[1] <= HEIGHT // 2 + 200 + notext.get_rect().height:
+                gameover = True
+
+
+    #--------------- UPDATE GAME STATE ----------------
+    if not replayscreen:
+        #--Update slow powerup timer--
+        if slowactive:
+            slowtimer -= 1
+            if slowtimer <= 0:
+                slowactive = False  #slow powerup ends
+
+        #--Spawn powerup if not visible and slow not active--
+        if not powerupvisible and not slowactive:
+
+            #--Increment spawn timer--
+            spawntimer += 1
+            if spawntimer >= spawnduration:
+                powerupvisible = True
+                powerX = random.randint(0, WIDTH - slowPower.get_width())
+                powerY = random.randint(0, HEIGHT - slowPower.get_height())
+                spawntimer = 0
+                
+        iterator = 0
+
+    while iterator < numofdrops:
+        
+        #Game over if a blood drop reaches the bottom of the screen
+        if startY[iterator] + blood.get_height() >= HEIGHT:
+            replayscreen = True
+            break
+        startY[iterator] += speed[iterator]
+
+        #If slow powerup is active, reduce speed of blood drops
+        if slowactive:
+            speed[iterator] = 0.5
+        else:
+            speed[iterator] = 1.0
+        iterator += 1
+
+    #--Drawing--
+
+    #--Drawing srite background
+    screen.blit(background, (0, 0))
+    if not replayscreen:
+        iterator = 0
+
+        while iterator < numofdrops:
+            #--Drawing blood drops--
+            screen.blit(blood, (startX[iterator], startY[iterator]))
+
+            #--Draw powerup if visible--
+            if powerupvisible:
+                screen.blit(slowPower, (powerX, powerY))
+
+            #--Draw slow active text--
+            if slowactive:
+                screen.blit(slowactivetext, (slowactivetextX, 10))
+            
+            iterator += 1
+    else:
+        #--Drawing game over screen--
+        screen.fill((200, 0, 0))
+
+        #--Draw play again text and options--
+        screen.blit(playagaintext, (pax, HEIGHT // 2 - 100))
+        screen.blit(yestext, (yesx, HEIGHT // 2 + 50))
+        screen.blit(notext, (nox, HEIGHT // 2 + 200))
+
+    # -- Update the display --
+    pygame.display.flip()
+    
+    # -- Limit frames per second --
+    clock.tick(60)
+
+# -- Quit Pygame --
+pygame.quit()
